@@ -11,3 +11,5 @@
 - [ ] Check the original aquarium’s mouse, touch, sound, and hand-camera controls interactively.
 - [x] Add a mirrored hand-control mode for a camera facing the player. Synthetic checks verified that it maps the full frame without calibration and preserves the original screen mapping.
 - [ ] Verify player-facing hand controls on the Mac webcam with the TV connected.
+- [x] Combine aquarium hand controls and dance on one page. Synthetic checks verified that dance receives the shared video, triggers effects and pose rewards, and clears effects when the camera or dance is off.
+- [ ] Verify simultaneous hand and body tracking and performance on the Mac webcam and Sony TV.

@@ -9,15 +9,18 @@
 /* Vienas vizualinis pasaulis: gili jūra, šalta mėlyna + šilti žuvų akcentai. Viskas piešiama canvas'e, UI tik kampe. */
 :root{--deep:#020a18;--ink:#d8f4ff;--line:rgba(160,230,255,.28);--glass:rgba(4,22,40,.55);--accent:#7cf0ff;color-scheme:dark}
 html,body{margin:0;height:100%;background:var(--deep);overflow:hidden;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;color:var(--ink)}
-#bg,#fx{position:fixed;inset:0;width:100%;height:100%;display:block}
+#bg,#fx,#danceEffects{position:fixed;inset:0;width:100%;height:100%;display:block}
 #fx{cursor:none;touch-action:none}
+#danceEffects{pointer-events:none}
+#danceEffects[hidden],#danceStatus[hidden]{display:none}
+#danceStatus{position:fixed;left:50%;top:12px;transform:translateX(-50%);margin:0;padding:8px 16px;max-width:calc(100% - 32px);border-radius:16px;background:rgba(4,22,40,.9);text-align:center;pointer-events:none}
+
 #ui{position:fixed;left:16px;bottom:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;transition:opacity .5s}
 #ui[hidden]{display:none}
 #ui.off{opacity:0;pointer-events:none}
-#ui button,#ui a{font:inherit;font-size:13px;letter-spacing:.02em;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;backdrop-filter:blur(6px)}
-#ui a{text-decoration:none}
-#ui button:hover,#ui a:hover{border-color:var(--accent)}
-#ui button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#ui button,#ui select{font:inherit;font-size:13px;letter-spacing:.02em;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;backdrop-filter:blur(6px)}
+#ui button:hover,#ui select:hover{border-color:var(--accent)}
+#ui button:focus-visible,#ui select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #ui span{font-size:13px;opacity:.75;padding:0 6px}
 #panel{position:fixed;right:16px;top:16px;width:min(560px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;box-sizing:border-box;background:rgba(3,16,30,.92);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.45}
 #panel[hidden],#panel [hidden]{display:none}
@@ -36,8 +39,14 @@ html,body{margin:0;height:100%;background:var(--deep);overflow:hidden;font-famil
 <body>
 <canvas id="bg"></canvas>
 <canvas id="fx"></canvas>
+<canvas id="danceEffects" hidden aria-hidden="true"></canvas>
+<p id="danceStatus" role="status" hidden></p>
 <div id="ui">
-  <a href="dance.html">Šokis / Dance</a>
+  <select id="danceMode" aria-label="Šokis / Dance">
+    <option value="off">Aquarium only</option>
+    <option value="free">Free Dance</option>
+    <option value="follow">Follow the Jellyfish</option>
+  </select>
   <button id="bFull" type="button">Visas ekranas (F)</button>
   <button id="bSnd" type="button">Garsas: išjungtas (M)</button>
   <button id="bCam" type="button">Kamera (K)</button>
@@ -57,6 +66,7 @@ html,body{margin:0;height:100%;background:var(--deep);overflow:hidden;font-famil
   <div class="row" hidden><label for="pV">Ilgis ekrane</label><input type="range" id="pV" min="8" max="110" step="1" value="40"></div>
   <div class="row" hidden><label for="pSt">Lazdelės storis</label><input type="range" id="pSt" min="0.4" max="2.5" step="0.05" value="1"></div>
 </div>
+<script src="dance.js"></script>
 <script>
 (()=>{
 const TAU=Math.PI*2;
@@ -622,6 +632,10 @@ const $=id=>document.getElementById(id);
 const cam={on:false,open:false,video:document.createElement('video'),pc:document.createElement('canvas'),pw:640,ph:360,quad:[],Hm:null,roi:null,
   col:null,tol:14,fit:null,k:8,vlen:40,where:'hand',handView:'player',Pa:null,dev:'',saved:null,P0:null,dir:null,prev:null,qc:[0,0],cand:[],seen:-9,mode:'',drag:-1,blobs:[],mask:null,stack:null,stream:null,err:''};
 cam.video.playsInline=true;cam.video.muted=true;
+const dance=createAquariumDance(cam.video,$('danceEffects'),$('danceStatus'),pitch=>tone(pitch,.55,'sine',.12));
+const danceMode=$('danceMode');
+function updateDanceMode(){dance.selectMode(danceMode.value);}
+danceMode.addEventListener('change',updateDanceMode);
 const pctx=cam.pc.getContext('2d',{willReadFrequently:true}),pv=$('pv'),pvx=pv.getContext('2d');
 let camS=null;
 function camSave(){try{localStorage.setItem('akv_cam',JSON.stringify({v:3,where:cam.where,handView:cam.handView,vlen:cam.vlen,st:stScale,quad:cam.quad.map(p=>[p[0]/cam.pw,p[1]/cam.ph]),col:cam.col,tol:cam.tol,k:cam.k,dev:cam.dev}));}catch(e){}}
@@ -897,7 +911,7 @@ window.__akv={cam,sticks,get camS(){return camS;},get W(){return W;},get H(){ret
 let last=0;
 function frame(ms){
   const dt=Math.min(.033,Math.max(.001,(ms-last)/1000));last=ms;T+=dt;
-  camStep();updFeed(dt);updSticks(dt);updPlankton(dt);updKelp(dt);updAnems(dt);updClam(dt);updJellies(dt);updPuffer(dt);updFish(dt);updBubbles(dt);
+  camStep();dance.frame(ms,cam.on,cam.handView==='player');updFeed(dt);updSticks(dt);updPlankton(dt);updKelp(dt);updAnems(dt);updClam(dt);updJellies(dt);updPuffer(dt);updFish(dt);updBubbles(dt);
   ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
   if(gl){drawBG();ctx.clearRect(0,0,W,H);}else fallbackBG();
   drawBokeh(dt);
@@ -922,12 +936,15 @@ const ui=document.getElementById('ui');
 function toggleFull(){try{if(document.fullscreenElement)document.exitFullscreen();else{const p=document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(()=>{});}}catch(e){}}
 document.getElementById('bFull').addEventListener('click',toggleFull);
 document.getElementById('bSnd').addEventListener('click',()=>setSound(!soundOn));
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='f')toggleFull();else if(k==='m')setSound(!soundOn);else if(k==='h')ui.classList.toggle('off');else if(k==='k')camToggle();else if(k==='e')feedToggle();else if(k==='i'||k==='į'||e.code==='KeyI'){fistOn=!fistOn;const el=document.querySelector('#ui span');if(el)el.textContent='Delno ir kumščio gestai: '+(fistOn?'įjungti':'išjungti, tik sekimas')+' (klavišas I). K rodo kameros langą, H paslepia mygtukus.';}else if(k==='+'||k==='=')setSt(stScale+.1);else if(k==='-')setSt(stScale-.1);});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='d'){danceMode.selectedIndex=(danceMode.selectedIndex+1)%danceMode.options.length;updateDanceMode();}else if(k==='f')toggleFull();else if(k==='m')setSound(!soundOn);else if(k==='h')ui.classList.toggle('off');else if(k==='k')camToggle();else if(k==='e')feedToggle();else if(k==='i'||k==='į'||e.code==='KeyI'){fistOn=!fistOn;const el=document.querySelector('#ui span');if(el)el.textContent='Delno ir kumščio gestai: '+(fistOn?'įjungti':'išjungti, tik sekimas')+' (klavišas I). K rodo kameros langą, H paslepia mygtukus.';}else if(k==='+'||k==='=')setSt(stScale+.1);else if(k==='-')setSt(stScale-.1);});
 document.addEventListener('fullscreenchange',()=>{ui.classList.toggle('off',!!document.fullscreenElement);camCalib();});
 let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(resize,150);});
 camLoad();initGL();resize();
-if(new URLSearchParams(location.search).has("backdrop")) ui.hidden=true;
-else camStart(true);
+if(new URLSearchParams(location.search).has('dance')){
+  danceMode.value='free';
+  updateDanceMode();
+}
+camStart(true);
 // kad pirmas kadras jau būtų gyvas: pasukam simuliaciją kelias sekundes į priekį
 for(let i=0;i<240;i++){T+=1/60;updSticks(1/60);updPlankton(1/60);updKelp(1/60);updAnems(1/60);updClam(1/60);updJellies(1/60);updPuffer(1/60);updFish(1/60);updBubbles(1/60);}
 requestAnimationFrame(t=>{last=t;frame(t);});

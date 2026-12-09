@@ -47,9 +47,8 @@ All of the code was written in a conversation with Claude; the author did not wr
 ## TvDance on the TV
 
 1. Connect the Mac to the TV over HDMI and open `index.html` in Chrome.
-2. Choose **Šokis / Dance**, move the window to the TV, and choose **Fullscreen**.
-3. Place the webcam near the TV with the lens pointing toward the room. If several cameras are connected, select the desired one in Chrome’s camera settings before starting. Leave room in the frame for feet and raised hands.
-4. Choose **Start camera** and allow access. Check the mirrored **Preview**, then hide it when everyone is framed. Dance mode uses one dancer and needs no TV-corner calibration.
-5. Choose **Free Dance** to make trails, ripples, and bubbles, or **Follow the Jellyfish** to copy three poses. Turn on **Sound** for chimes. Choose **Stop camera** when done.
+2. Keep the Mac and TV in front of the dancer. Press **K**, choose **Į mane / Toward me**, and adjust the camera until the dancer fits from head to toe. Press **K** again to hide the preview.
+3. Select **Free Dance** for trails, ripples, and bubbles, or **Follow the Jellyfish** to copy three poses. Hand gestures still guide the fish. Both trackers use the same camera.
+4. Press **F** for fullscreen, **M** for sound, or **D** to cycle between dance modes and **Aquarium only**. To turn off the camera, open its panel with **K** and choose **Išjungti kamerą**.
 
 The pose model and runtime download from the internet. Camera frames are processed in the browser. If Chrome blocks camera access from a file, serve the folder with `python3 -m http.server 3000 --bind localhost` and open `http://localhost:3000` in Chrome.

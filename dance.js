@@ -1,18 +1,13 @@
-(() => {
-  const get = id => document.getElementById(id);
-  const video = get('video');
-  const canvas = get('effects');
+function createAquariumDance(video, canvas, status, note) {
   const ctx = canvas.getContext('2d');
-  const status = get('status');
   const moves = [
     { label: 'Reach up', arms: [[-.4, -.85], [.4, -.85]], pitch: 587 },
     { label: 'Stretch your arms out', arms: [[-1, .08], [1, .08]], pitch: 440 },
     { label: 'Bend your knees', arms: [[-.6, .5], [.6, .5]], pitch: 330 }
   ];
   const effects = [];
-  let mode = 'free';
-  let stream, tracker, trackerPromise, audio;
-  let muted = true, showPreview = true, starting = false, generation = 0;
+  let mode = 'off';
+  let stream, tracker, trackerPromise, failed = false;
   let seenFrame = -1, lastInference = 0, previous, cue = 0, heldSince, celebratingUntil = 0;
   let lastStep = -Infinity, lastSweep = -Infinity, lastReach = -Infinity, stepOrigin;
   let width, height;
@@ -33,8 +28,16 @@
     celebratingUntil = 0;
     effects.length = 0;
     resetPose();
-    get('free').setAttribute('aria-pressed', mode === 'free');
-    get('follow').setAttribute('aria-pressed', mode === 'follow');
+    failed = false;
+    status.hidden = mode === 'off';
+    canvas.hidden = mode === 'off';
+    if (mode === 'off') return;
+    tell('Press K to set up the camera.');
+    if (!tracker) {
+      loadTracker().then(model => { tracker = model; }).catch(() => {
+        failed = true;
+      });
+    }
   }
 
   function loadTracker() {
@@ -56,74 +59,6 @@
       });
     }
     return trackerPromise;
-  }
-
-  function stopCamera(message = 'Camera stopped.') {
-    generation++;
-    starting = false;
-    stream?.getTracks().forEach(track => track.stop());
-    stream = undefined;
-    video.srcObject = null;
-    get('preview').hidden = true;
-    get('camera').textContent = 'Start camera';
-    effects.length = 0;
-    celebratingUntil = 0;
-    resetPose();
-    tell(message);
-  }
-
-  async function startCamera() {
-    const attempt = ++generation;
-    starting = true;
-    get('camera').textContent = 'Stop camera';
-    tell('Waiting for camera access…');
-    try {
-      const incoming = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { width: { ideal: 1280 }, height: { ideal: 720 } }
-      });
-      if (attempt !== generation) {
-        incoming.getTracks().forEach(track => track.stop());
-        return;
-      }
-      stream = incoming;
-      stream.getVideoTracks().forEach(track => track.addEventListener('ended', () => {
-        if (attempt === generation) stopCamera('Camera disconnected. Reconnect it and try again.');
-      }));
-      video.srcObject = stream;
-      await video.play();
-      if (attempt !== generation) return;
-      get('preview').hidden = !showPreview;
-      tell('Loading the dance tracker…');
-      tracker = await loadTracker();
-      if (attempt !== generation) return;
-      seenFrame = -1;
-      starting = false;
-      tell('Step into view from head to toe.');
-    } catch (error) {
-      if (attempt !== generation) return;
-      const message = error.name === 'NotAllowedError'
-        ? 'Camera access was blocked. Allow it in your browser and try again.'
-        : !stream
-          ? 'Couldn’t open a camera. Check that one is connected and available.'
-          : 'Couldn’t start tracking. Check your internet connection and try again.';
-      stopCamera(message);
-    }
-  }
-
-  function note(pitch) {
-    if (muted || audio?.state !== 'running') return;
-    const t = audio.currentTime;
-    const tone = audio.createOscillator();
-    const volume = audio.createGain();
-    tone.type = 'sine';
-    tone.frequency.value = pitch;
-    volume.gain.setValueAtTime(0.001, t);
-    volume.gain.exponentialRampToValueAtTime(0.12, t + 0.025);
-    volume.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
-    tone.connect(volume).connect(audio.destination);
-    tone.start(t);
-    tone.stop(t + 0.55);
   }
 
   function angle(a, b, c) {
@@ -210,7 +145,7 @@
 
   function drawEffects(t) {
     ctx.clearRect(0, 0, width, height);
-    if (mode === 'follow' && stream && !starting) drawJellyfish(t);
+    if (mode === 'follow' && stream && tracker && !failed) drawJellyfish(t);
     for (let i = effects.length - 1; i >= 0; i--) {
       const { type, x, y, t: created } = effects[i];
       const age = (t - created) / (type === 'burst' ? 1300 : 650);
@@ -278,19 +213,32 @@
     ctx.restore();
   }
 
-  function frame(t) {
-    if (stream && tracker && !starting && video.readyState >= 2 &&
-        video.currentTime !== seenFrame && t - lastInference >= 33) {
+  function frame(t, cameraReady, towardPlayer) {
+    if (mode === 'off') return;
+    const activeStream = cameraReady && towardPlayer ? video.srcObject : null;
+    if (stream !== activeStream) {
+      stream = activeStream;
+      seenFrame = -1;
+      effects.length = 0;
+      celebratingUntil = 0;
+      resetPose();
+    }
+    if (!cameraReady) tell('Press K to start the camera or check camera access.');
+    else if (!towardPlayer) tell('Press K and choose Toward me for Dance.');
+    else if (failed) tell('Dance tracking failed. Check the connection and reselect Dance.');
+    else if (!tracker) tell('Loading the dance tracker…');
+    else if (video.readyState >= 2 && video.currentTime !== seenFrame && t - lastInference >= 66) {
       seenFrame = video.currentTime;
       lastInference = t;
       try {
         updatePose(tracker.detectForVideo(video, t).landmarks[0], t);
       } catch {
-        stopCamera('Tracking stopped unexpectedly. Start the camera to retry.');
+        failed = true;
+        effects.length = 0;
+        resetPose();
       }
     }
     drawEffects(t);
-    requestAnimationFrame(frame);
   }
 
   function resize() {
@@ -302,37 +250,7 @@
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   }
 
-  get('camera').onclick = () => starting || stream ? stopCamera() : startCamera();
-  get('free').onclick = () => selectMode('free');
-  get('follow').onclick = () => selectMode('follow');
-  get('framing').onclick = () => {
-    showPreview = !showPreview;
-    get('preview').hidden = !showPreview || !stream;
-    get('framing').setAttribute('aria-pressed', showPreview);
-  };
-  get('sound').onclick = async () => {
-    if (!muted) muted = true;
-    else {
-      try {
-        audio ??= new AudioContext();
-        await audio.resume();
-        muted = audio.state !== 'running';
-      } catch {
-        tell('Sound is unavailable in this browser.');
-      }
-    }
-    get('sound').setAttribute('aria-pressed', !muted);
-  };
-  get('fullscreen').onclick = async () => {
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await document.documentElement.requestFullscreen();
-    } catch {
-      tell('Fullscreen is unavailable in this browser.');
-    }
-  };
   addEventListener('resize', resize);
-  addEventListener('pagehide', () => stopCamera());
   resize();
-  requestAnimationFrame(frame);
-})();
+  return { selectMode, frame };
+}
