@@ -1,7 +1,7 @@
 # TvDance checklist
 
 - [x] Create a separate local Git repository from TvGames. Verified that its starting commit was `aa67b23b2520e334451e604b023d14854b0bccec`.
-- [ ] Create private `KrulDar/TvDance` and verify the pushed history. GitHub rejected repository creation through the connected integration.
+- [x] Publish to the approved public `KrulDar/TvDance` repository. Verified that GitHub's `main` matched the local branch and included the original aquarium commit.
 - [x] Implement full-body pose classification and framing controls. Synthetic landmarks passed reach, stretch, crouch, and missing-person checks.
 - [x] Implement Free Dance. Synthetic poses triggered a trail, a ripple, and a bubble burst.
 - [x] Implement Follow the Jellyfish. Synthetic poses advanced all three cues after the required hold.
