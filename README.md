@@ -46,7 +46,7 @@ All of the code was written in a conversation with Claude; the author did not wr
 
 ## TvDance on the TV
 
-1. Connect the Mac to the TV over HDMI and open `index.html` in Chrome.
+1. Connect the Mac to the TV over HDMI and open the downloaded `index.html` in Chrome. It contains both the aquarium and Dance; the camera models load from the internet when needed.
 2. Keep the Mac and TV in front of the dancer. Press **K**, choose **Į mane / Toward me**, and adjust the camera until the dancer fits from head to toe. Press **K** again to hide the preview.
 3. Select **Free Dance** for trails, ripples, and bubbles, or **Follow the Jellyfish** to copy three poses. Hand gestures still guide the fish. Both trackers use the same camera.
 4. Press **F** for fullscreen, **M** for sound, or **D** to cycle between dance modes and **Aquarium only**. To turn off the camera, open its panel with **K** and choose **Išjungti kamerą**.
