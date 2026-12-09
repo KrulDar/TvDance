@@ -15,3 +15,5 @@
 - [ ] Verify simultaneous hand and body tracking and performance on the Mac webcam and Sony TV.
 - [x] Add an optional mirrored live image behind the fish. Synthetic checks verified the shared video source, rendering order, and visibility controls.
 - [ ] Verify the live image appearance on the Sony TV.
+- [x] Add glowing body landmarks and relax arm-cue framing. Synthetic tracking verified both arm cues without visible legs, depth-aware crouch recognition, mirrored joint placement, and framing feedback.
+- [ ] Verify Follow the Jellyfish with live body tracking on the Mac and TV.

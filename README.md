@@ -48,7 +48,7 @@ All of the code was written in a conversation with Claude; the author did not wr
 
 1. Connect the Mac to the TV over HDMI and open the downloaded `index.html` in Chrome. It contains both the aquarium and Dance; the camera models load from the internet when needed.
 2. Keep the Mac and TV in front of the dancer. Press **K**, choose **Į mane / Toward me**, and adjust the camera until the dancer fits from head to toe. Press **K** again to hide the preview.
-3. Select **Free Dance** for trails, ripples, and bubbles, or **Follow the Jellyfish** to copy three poses. Hand gestures still guide the fish. Both trackers use the same camera.
+3. Select **Free Dance** for trails, ripples, and bubbles, or **Follow the Jellyfish** to copy three poses. Hand gestures still guide the fish. Blue lights show the body joints the camera can see. Keep both shoulders and hands in view for the arm poses, and step back until your knees and ankles light up for the crouch. Both trackers use the same camera.
 4. Press **F** for fullscreen, **M** for sound, or **D** to cycle between dance modes and **Aquarium only**. To turn off the camera, open its panel with **K** and choose **Išjungti kamerą**.
 
 Press **V** or choose **Rodyti save / Show me** to show your mirrored live camera image behind the fish in **Toward me** mode. Press **V** again to hide it. This works with both the aquarium and Dance and uses the same camera as tracking.
