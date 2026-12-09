@@ -13,3 +13,5 @@
 - [ ] Verify player-facing hand controls on the Mac webcam with the TV connected.
 - [x] Combine aquarium hand controls and dance on one page. Synthetic checks verified that dance receives the shared video, triggers effects and pose rewards, and clears effects when the camera or dance is off.
 - [ ] Verify simultaneous hand and body tracking and performance on the Mac webcam and Sony TV.
+- [x] Add an optional mirrored live image behind the fish. Synthetic checks verified the shared video source, rendering order, and visibility controls.
+- [ ] Verify the live image appearance on the Sony TV.

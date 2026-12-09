@@ -51,4 +51,6 @@ All of the code was written in a conversation with Claude; the author did not wr
 3. Select **Free Dance** for trails, ripples, and bubbles, or **Follow the Jellyfish** to copy three poses. Hand gestures still guide the fish. Both trackers use the same camera.
 4. Press **F** for fullscreen, **M** for sound, or **D** to cycle between dance modes and **Aquarium only**. To turn off the camera, open its panel with **K** and choose **Išjungti kamerą**.
 
+Press **V** or choose **Rodyti save / Show me** to show your mirrored live camera image behind the fish in **Toward me** mode. Press **V** again to hide it. This works with both the aquarium and Dance and uses the same camera as tracking.
+
 The pose model and runtime download from the internet. Camera frames are processed in the browser. If Chrome blocks camera access from a file, serve the folder with `python3 -m http.server 3000 --bind localhost` and open `http://localhost:3000` in Chrome.
