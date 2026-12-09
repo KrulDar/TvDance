@@ -4,6 +4,12 @@ Interaktyvus virtualus akvariumas: žuvys, medūzos ir pūsliažuvės reaguoja �
 
 An interactive virtual aquarium: fish, jellyfish and pufferfish react to a hand held next to the monitor. No sensors, just a monitor, a phone used as a camera and a single browser page.
 
+## Hand controls with the Mac and TV in front of you
+
+Open the aquarium in Chrome and press **K**. Leave **Į mane / Toward me** selected and choose the Mac's built-in camera. Show it one hand with your fingertips visible, then move your hand to guide the fish. The preview is mirrored, so moving right moves the fish target right. This mode needs no screen calibration.
+
+The original setup below is available under **Į ekraną / Toward screen** when the camera sees the display itself.
+
 ## Kaip veikia / How it works
 
 - Telefonas (arba bet kuri internetinė kamera) stovi priešais monitorių ir filmuoja ekraną bei vietą šalia jo.

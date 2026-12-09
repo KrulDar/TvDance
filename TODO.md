@@ -9,3 +9,5 @@
 - [x] Document the Mac, HDMI TV, camera positioning, and sound setup in the README.
 - [ ] Verify real camera permission, live MediaPipe tracking, track release, sound, and full-screen HDMI output on the Mac and Sony TV.
 - [ ] Check the original aquarium’s mouse, touch, sound, and hand-camera controls interactively.
+- [x] Add a mirrored hand-control mode for a camera facing the player. Synthetic checks verified that it maps the full frame without calibration and preserves the original screen mapping.
+- [ ] Verify player-facing hand controls on the Mac webcam with the TV connected.

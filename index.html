@@ -50,6 +50,7 @@ html,body{margin:0;height:100%;background:var(--deep);overflow:hidden;font-famil
   <p id="pMsg"></p>
   <div class="row"><label for="pDev">Kamera</label><select id="pDev"></select></div>
   <div class="row" hidden><label for="pMode">Lazdelė laikoma</label><select id="pMode"><option value="behind">už monitoriaus (ekrano plotas nesekamas)</option><option value="front">prieš ekraną</option><option value="hand">ranka be juostų (visi plaukia prie rankos)</option></select></div>
+  <div class="row"><label for="pView">Kamera nukreipta</label><select id="pView"><option value="player">Į mane / Toward me</option><option value="screen">Į ekraną / Toward screen</option></select></div>
   <div class="row"><button id="pCorners" type="button">1. Žymėti ekrano kampus</button><button id="pPick" type="button" hidden>2. Imti juostos spalvą</button></div>
   <div class="row" hidden><label for="pTol">Spalvos tolerancija</label><input type="range" id="pTol" min="4" max="40" step="1" value="14"></div>
   <div class="row" hidden><label for="pK">Iki lazdelės galo</label><input type="range" id="pK" min="1" max="24" step="0.1" value="8"></div>
@@ -284,7 +285,7 @@ function feedPull(o,dt,acc){ // grąžina true, jei gyvis ką tik bakstelėjo į
     if(o.ox===undefined){const a=Math.random()*TAU,rr=Math.sqrt(Math.random());o.ox=Math.cos(a)*rr;o.oy=Math.sin(a)*rr;} // kiekvienas turi savo vietą ant delno
     // kupeta: plati apačioje prie delno, aukšta per vidurį, kyla nuo ekrano krašto į vidų (arba aukštyn, jei ranka virš ekrano)
     const ne=nearestEdge(feed.x,feed.y),nrm=ne.d>10*u?[0,-1]:[[1,0],[-1,0],[0,1],[0,-1]][ne.e],ha=o.ox,hb=(o.oy+1)/2,hw=feed.r*4.6,hh=feed.r*(4+11*(1-ha*ha)),
-      ax=clamp(feed.x-nrm[1]*ha*hw+nrm[0]*((.35+.65*hb)*hh+500*DPR),2*u,W-2*u)-o.x,ay=clamp(feed.y+nrm[0]*ha*hw+nrm[1]*((.35+.65*hb)*hh+500*DPR),2*u,H-2*u)-o.y,ad=Math.hypot(ax,ay)||1;
+      ax=clamp(feed.x-nrm[1]*ha*hw+nrm[0]*((.35+.65*hb)*hh+(cam.handView==='player'&&cam.on?0:500*DPR)),2*u,W-2*u)-o.x,ay=clamp(feed.y+nrm[0]*ha*hw+nrm[1]*((.35+.65*hb)*hh+(cam.handView==='player'&&cam.on?0:500*DPR)),2*u,H-2*u)-o.y,ad=Math.hypot(ax,ay)||1;
     o.vx+=ax/ad*k*.6;o.vy+=ay/ad*k*.6;if(ad<6*u){const q=Math.exp(-dt*7);o.vx*=q;o.vy*=q;}return false;}
   o.vx+=dx/d*k;o.vy+=dy/d*k;
   if(d<(o.reach||3.5*u)&&feed.s>.25&&(o.sq||0)<.3){const b=(10+16*Math.random())*u*(o.bounce||1);o.vx=-dx/d*b+(Math.random()-.5)*8*u;o.vy=-dy/d*b+(Math.random()-.5)*8*u;o.sq=1;return true;}
@@ -619,13 +620,19 @@ function resize(){
 /* ---------- kamera: lazdelės sekimas pagal dvi spalvotas juostas ---------- */
 const $=id=>document.getElementById(id);
 const cam={on:false,open:false,video:document.createElement('video'),pc:document.createElement('canvas'),pw:640,ph:360,quad:[],Hm:null,roi:null,
-  col:null,tol:14,fit:null,k:8,vlen:40,where:'hand',Pa:null,dev:'',saved:null,P0:null,dir:null,prev:null,qc:[0,0],cand:[],seen:-9,mode:'',drag:-1,blobs:[],mask:null,stack:null,stream:null,err:''};
+  col:null,tol:14,fit:null,k:8,vlen:40,where:'hand',handView:'player',Pa:null,dev:'',saved:null,P0:null,dir:null,prev:null,qc:[0,0],cand:[],seen:-9,mode:'',drag:-1,blobs:[],mask:null,stack:null,stream:null,err:''};
 cam.video.playsInline=true;cam.video.muted=true;
 const pctx=cam.pc.getContext('2d',{willReadFrequently:true}),pv=$('pv'),pvx=pv.getContext('2d');
 let camS=null;
-function camSave(){try{localStorage.setItem('akv_cam',JSON.stringify({v:3,where:cam.where,vlen:cam.vlen,st:stScale,quad:cam.quad.map(p=>[p[0]/cam.pw,p[1]/cam.ph]),col:cam.col,tol:cam.tol,k:cam.k,dev:cam.dev}));}catch(e){}}
-function camLoad(){try{const d=JSON.parse(localStorage.getItem('akv_cam')||'null');if(d){cam.saved=d;cam.col=d.col||null;cam.tol=d.tol||14;cam.k=d.v===3?d.k:8;cam.where='hand';cam.vlen=d.vlen||40;cam.dev=d.dev||'';stScale=d.st||1;}}catch(e){}
-  $('pTol').value=cam.tol;$('pK').value=cam.k;$('pSt').value=stScale;$('pV').value=cam.vlen;$('pMode').value=cam.where;}
+function camSave(){try{localStorage.setItem('akv_cam',JSON.stringify({v:3,where:cam.where,handView:cam.handView,vlen:cam.vlen,st:stScale,quad:cam.quad.map(p=>[p[0]/cam.pw,p[1]/cam.ph]),col:cam.col,tol:cam.tol,k:cam.k,dev:cam.dev}));}catch(e){}}
+function camLoad(){try{const d=JSON.parse(localStorage.getItem('akv_cam')||'null');if(d){cam.saved=d;cam.col=d.col||null;cam.tol=d.tol||14;cam.k=d.v===3?d.k:8;cam.where='hand';cam.handView=d.handView==='screen'?'screen':'player';cam.vlen=d.vlen||40;cam.dev=d.dev||'';stScale=d.st||1;}}catch(e){}
+  $('pTol').value=cam.tol;$('pK').value=cam.k;$('pSt').value=stScale;$('pV').value=cam.vlen;$('pMode').value=cam.where;syncHandView();}
+function syncHandView(){
+  const towardPlayer=cam.where==='hand'&&cam.handView==='player';
+  $('pView').value=cam.handView;
+  $('pCorners').hidden=towardPlayer;
+  pv.style.transform=towardPlayer?'scaleX(-1)':'';
+}
 function solveH(s,d){
   const M=[];for(let i=0;i<4;i++){const [x,y]=s[i],[X,Y]=d[i];M.push([x,y,1,0,0,0,-X*x,-X*y,X]);M.push([0,0,0,x,y,1,-Y*x,-Y*y,Y]);}
   for(let c=0;c<8;c++){let p=c;for(let r=c+1;r<8;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;
@@ -734,25 +741,36 @@ function camFallback(){ // matosi tik 1–2 juostos (kitos už monitoriaus ar u�
 async function loadHL(){ // rankos atpažinimas (MediaPipe), kraunamas iš interneto tik kai prireikia
   cam.hlState='load';
   try{const V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14',m=await import(V+'/vision_bundle.mjs'),fs=await m.FilesetResolver.forVisionTasks(V+'/wasm');
-    cam.hl=await m.HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numHands:2});
+    const modelAssetPath='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+    const create=delegate=>m.HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath,delegate},runningMode:'VIDEO',numHands:2});
+    try{cam.hl=await create('GPU');}catch{cam.hl=await create('CPU');}
     cam.hlState='ok';}catch(e){cam.hlState='err';console.warn('Rankos atpažinimas neįsikrovė:',e);}
+}
+function handTarget(lm,x,y,g){
+  if(cam.handView==='player'){
+    const r=clamp(Math.hypot((lm[0].x-lm[9].x)*W,(lm[0].y-lm[9].y)*H)*1.1,8*u,26*u);
+    return {x:(1-clamp(x/cam.pw,0,1))*W,y:clamp(y/cam.ph,0,1)*H,s:1,cx:x,cy:y,g,r};
+  }
+  const a=applyH(cam.Hm,lm[0].x*cam.pw,lm[0].y*cam.ph),b=applyH(cam.Hm,lm[9].x*cam.pw,lm[9].y*cam.ph);
+  const r=clamp(Math.hypot(a[0]-b[0],a[1]-b[1])*1.1,8*u,26*u);
+  const [px,py]=applyH(cam.Hm,x,y),ex=clamp(px,0,W),ey=clamp(py,0,H);
+  return {x:ex,y:ey,s:clamp(1-Math.hypot(px-ex,py-ey)/(55*u),0,1),cx:x,cy:y,g,r};
 }
 function camHand(){
   if(cam.hlState!=='ok'){if(!cam.hlState)loadHL();if(cam.open)camHandPreview();return;}
-  if(cam.video.currentTime!==cam.lastVT&&cam.Hm){cam.lastVT=cam.video.currentTime;let r=null;try{r=cam.hl.detectForVideo(cam.video,performance.now());}catch(e){}
+  if(cam.video.currentTime!==cam.lastVT&&(cam.handView==='player'||cam.Hm)){cam.lastVT=cam.video.currentTime;let r=null;try{r=cam.hl.detectForVideo(cam.video,performance.now());}catch(e){}
     let best=null;for(const lm of (r&&r.landmarks)||[]){let ext=0;const w0=lm[0],dd=(a,b)=>Math.hypot(lm[a].x-lm[b].x,lm[a].y-lm[b].y);for(const fp of [[8,6],[12,10],[16,14],[20,18]])if(dd(fp[0],0)>dd(fp[1],0)*1.15)ext++;
       const spread=dd(8,20)/(dd(5,17)||1e-6),g=ext<=0?'fist':(ext>=4&&spread>1.25)?'open':'',ids=g==='open'?[0,5,9,13,17]:g==='fist'?[0,5,9,13,17,6,10,14,18]:[4,8,12,16,20];
       let x=0,y=0;for(const i of ids){x+=lm[i].x;y+=lm[i].y;}x=x/ids.length*cam.pw;y=y/ids.length*cam.ph;
-      const pa=applyH(cam.Hm,lm[0].x*cam.pw,lm[0].y*cam.ph),pb=applyH(cam.Hm,lm[9].x*cam.pw,lm[9].y*cam.ph),pr=clamp(Math.hypot(pa[0]-pb[0],pa[1]-pb[1])*1.1,8*u,26*u);
-      const P=applyH(cam.Hm,x,y),ex=clamp(P[0],0,W),ey=clamp(P[1],0,H),d=Math.hypot(P[0]-ex,P[1]-ey),st=clamp(1-d/(55*u),0,1);if(!best||st>best.s)best={x:ex,y:ey,s:st,cx:x,cy:y,g,r:pr};}
+      const target=handTarget(lm,x,y,g);if(!best||target.s>best.s)best=target;}
     if(best){cam.hand=best;cam.handT=T;}}
   if(cam.open)camHandPreview();
 }
 function camHandPreview(){
   const pw=cam.pw,ph=cam.ph;if(pv.width!==pw||pv.height!==ph){pv.width=pw;pv.height=ph;}pvx.drawImage(cam.video,0,0,pw,ph);
-  const q=cam.quad;pvx.lineWidth=2;pvx.strokeStyle='#7cf0ff';pvx.fillStyle='#7cf0ff';if(q.length){pvx.beginPath();q.forEach((c,i)=>i?pvx.lineTo(c[0],c[1]):pvx.moveTo(c[0],c[1]));if(q.length===4)pvx.closePath();pvx.stroke();q.forEach(c=>{pvx.beginPath();pvx.arc(c[0],c[1],6,0,TAU);pvx.fill();});}
+  const q=cam.handView==='screen'?cam.quad:[];pvx.lineWidth=2;pvx.strokeStyle='#7cf0ff';pvx.fillStyle='#7cf0ff';if(q.length){pvx.beginPath();q.forEach((c,i)=>i?pvx.lineTo(c[0],c[1]):pvx.moveTo(c[0],c[1]));if(q.length===4)pvx.closePath();pvx.stroke();q.forEach(c=>{pvx.beginPath();pvx.arc(c[0],c[1],6,0,TAU);pvx.fill();});}
   const seen=cam.hand&&T-cam.handT<.5;if(seen){pvx.strokeStyle='#fff36b';pvx.lineWidth=3;pvx.beginPath();pvx.arc(cam.hand.cx,cam.hand.cy,16,0,TAU);pvx.stroke();}
-  const t=cam.mode==='corners'?'Spustelk vaizde 4 ekrano kampus, bet kokia tvarka ('+(cam.quad.length+1)+' iš 4).':cam.quad.length<4?'Paspausk „1. Žymėti ekrano kampus“ ir sužymėk 4 ekrano kampus.':cam.hlState==='err'?'Rankos atpažinimas neįsikrovė. Reikia interneto ryšio; perkrauk puslapį.':cam.hlState!=='ok'?'Kraunu rankos atpažinimą...':seen?'Matau ranką ('+(cam.hand.g==='open'?'ištiestas delnas: sutupia':cam.hand.g==='fist'?'kumštis: bėga':'pirštų galai: plaukia prie jų')+'). Artumas iki ekrano: '+Math.round(cam.hand.s*100)+' %.':'Rankos nematau. Parodyk ją kamerai šalia monitoriaus.';
+  const t=cam.mode==='corners'?'Spustelk vaizde 4 ekrano kampus, bet kokia tvarka ('+(cam.quad.length+1)+' iš 4).':cam.handView==='screen'&&!cam.Hm?'Paspausk „1. Žymėti ekrano kampus“ ir sužymėk 4 ekrano kampus.':cam.hlState==='err'?'Rankos atpažinimas neįsikrovė. Reikia interneto ryšio; perkrauk puslapį.':cam.hlState!=='ok'?'Kraunu rankos atpažinimą...':seen?'Matau ranką ('+(cam.hand.g==='open'?'ištiestas delnas: sutupia':cam.hand.g==='fist'?'kumštis: bėga':'pirštų galai: plaukia prie jų')+')'+(cam.handView==='screen'?'. Artumas iki ekrano: '+Math.round(cam.hand.s*100)+' %.':'.'):'Rankos nematau. Parodyk ją kamerai.';
   if($('pMsg').textContent!==t)$('pMsg').textContent=t;$('pCorners').classList.toggle('act',cam.mode==='corners');
 }
 function camLose(){if(T-cam.seen>.35){camDrop();cam.P0=null;cam.Pa=null;cam.dir=null;cam.prev=null;cam.fit=null;}}
@@ -819,6 +837,7 @@ function camMsg(){
   $('pCorners').classList.toggle('act',cam.mode==='corners');$('pPick').classList.toggle('act',cam.mode==='pick');
 }
 async function camStart(auto){
+  cam.hand=null;cam.lastVT=-1;
   cam.err='';
   try{
     if(cam.stream)cam.stream.getTracks().forEach(t=>t.stop());
@@ -838,12 +857,12 @@ async function camStart(auto){
   if(auto?(cam.on&&cam.quad.length<4):true)camPanel(true);else camCalib();
   if(cam.err)camMsg();
 }
-function camStop(){if(cam.stream)cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null;cam.on=false;camDrop();camPanel(false);build();lastInput=T;}
+function camStop(){if(cam.stream)cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null;cam.on=false;cam.hand=null;cam.lastVT=-1;camDrop();camPanel(false);build();lastInput=T;}
 function camPanel(open){cam.open=open;$('panel').hidden=!open;camCalib();}
 function camToggle(){if(!cam.on)camStart();else camPanel(!cam.open);}
 const pvPos=e=>{const r=pv.getBoundingClientRect();return [(e.clientX-r.left)/r.width*cam.pw,(e.clientY-r.top)/r.height*cam.ph];};
 pv.addEventListener('pointerdown',e=>{
-  if(!cam.on)return;const [x,y]=pvPos(e);
+  if(!cam.on||(cam.where==='hand'&&cam.handView==='player'))return;const [x,y]=pvPos(e);
   if(cam.mode==='corners'){cam.quad.push([x,y]);if(cam.quad.length===4){cam.mode='';camCalib();camSave();}}
   else if(cam.mode==='pick'){const s=pctx.getImageData(clamp(Math.round(x)-4,0,cam.pw-9),clamp(Math.round(y)-4,0,cam.ph-9),9,9).data,px=[];
     for(let i=0;i<s.length;i+=4){const mx=Math.max(s[i],s[i+1],s[i+2]),mn=Math.min(s[i],s[i+1],s[i+2]);px.push([mx?(mx-mn)/mx*(mx/255):0,s[i],s[i+1],s[i+2]]);}
@@ -863,6 +882,10 @@ const setSt=v=>{stScale=clamp(v,.4,2.5);$('pSt').value=stScale;camSave();};
 $('pSt').addEventListener('input',e=>setSt(+e.target.value));
 $('pV').addEventListener('input',e=>{cam.vlen=+e.target.value;camSave();});
 $('pMode').addEventListener('change',e=>{cam.where=e.target.value;camSave();camDrop();cam.P0=cam.Pa=cam.dir=cam.prev=null;camCalib();});
+$('pView').addEventListener('change',e=>{
+  cam.handView=e.target.value;cam.mode='';cam.drag=-1;cam.hand=null;cam.lastVT=-1;
+  syncHandView();camCalib();camSave();
+});
 $('pDev').addEventListener('change',e=>{cam.dev=e.target.value;camSave();camStart();});
 $('pClose').addEventListener('click',()=>camPanel(false));$('pOff').addEventListener('click',camStop);
 $('bCam').addEventListener('click',camToggle);
@@ -902,10 +925,11 @@ document.getElementById('bSnd').addEventListener('click',()=>setSound(!soundOn))
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='f')toggleFull();else if(k==='m')setSound(!soundOn);else if(k==='h')ui.classList.toggle('off');else if(k==='k')camToggle();else if(k==='e')feedToggle();else if(k==='i'||k==='į'||e.code==='KeyI'){fistOn=!fistOn;const el=document.querySelector('#ui span');if(el)el.textContent='Delno ir kumščio gestai: '+(fistOn?'įjungti':'išjungti, tik sekimas')+' (klavišas I). K rodo kameros langą, H paslepia mygtukus.';}else if(k==='+'||k==='=')setSt(stScale+.1);else if(k==='-')setSt(stScale-.1);});
 document.addEventListener('fullscreenchange',()=>{ui.classList.toggle('off',!!document.fullscreenElement);camCalib();});
 let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(resize,150);});
-camLoad();initGL();resize();camStart(true);
+camLoad();initGL();resize();
+if(new URLSearchParams(location.search).has("backdrop")) ui.hidden=true;
+else camStart(true);
 // kad pirmas kadras jau būtų gyvas: pasukam simuliaciją kelias sekundes į priekį
 for(let i=0;i<240;i++){T+=1/60;updSticks(1/60);updPlankton(1/60);updKelp(1/60);updAnems(1/60);updClam(1/60);updJellies(1/60);updPuffer(1/60);updFish(1/60);updBubbles(1/60);}
-if(new URLSearchParams(location.search).has("backdrop")) ui.hidden=true;
 requestAnimationFrame(t=>{last=t;frame(t);});
 })();
 </script>
