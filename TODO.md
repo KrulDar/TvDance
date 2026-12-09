@@ -1,0 +1,11 @@
+# TvDance checklist
+
+- [x] Create a separate local Git repository from TvGames. Verified that its starting commit was `aa67b23b2520e334451e604b023d14854b0bccec`.
+- [ ] Create private `KrulDar/TvDance` and verify the pushed history. GitHub rejected repository creation through the connected integration.
+- [x] Implement full-body pose classification and framing controls. Synthetic landmarks passed reach, stretch, crouch, and missing-person checks.
+- [x] Implement Free Dance. Synthetic poses triggered a trail, a ripple, and a bubble burst.
+- [x] Implement Follow the Jellyfish. Synthetic poses advanced all three cues after the required hold.
+- [x] Reset dance state when a person leaves the frame or the camera stops. Synthetic checks verified recovery and clearing the preview and effects on stop.
+- [x] Document the Mac, HDMI TV, camera positioning, and sound setup in the README.
+- [ ] Verify real camera permission, live MediaPipe tracking, track release, sound, and full-screen HDMI output on the Mac and Sony TV.
+- [ ] Check the original aquarium’s mouse, touch, sound, and hand-camera controls interactively.

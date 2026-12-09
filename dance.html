@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TvDance</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #041322; color: #ecfbff; font: 16px system-ui, sans-serif; color-scheme: dark }
+  iframe, canvas { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none }
+  header, aside { position: fixed; padding: 1rem; background: #051c2eee; border: 1px solid #427587; border-radius: 1rem }
+  header { left: 1rem; bottom: 1rem; right: 1rem; width: fit-content; max-width: calc(100% - 2rem) }
+  aside { right: 1rem; top: 1rem; width: min(20rem, calc(100% - 2rem)) }
+  nav { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center }
+  button, a { font: inherit; border-radius: .5rem; border: 1px solid #70adc0; background: #133c50; color: inherit; padding: .45rem .65rem; cursor: pointer }
+  a { text-decoration: none }
+  button[aria-pressed="true"] { background: #a5efff; color: #072134 }
+  button:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset: 3px }
+  p { margin: .6rem 0 0 }
+  video { width: 100%; aspect-ratio: 16/9; object-fit: contain; background: #000; transform: scaleX(-1) }
+</style>
+<script src="dance.js" defer></script>
+</head>
+<body>
+<iframe src="index.html?backdrop=1" title="Aquarium backdrop" tabindex="-1" aria-hidden="true"></iframe>
+<canvas id="effects" aria-hidden="true"></canvas>
+<aside id="preview" hidden>
+  <video id="video" muted playsinline></video>
+  <p>Step back until your head, hands, and feet fit in the preview.</p>
+</aside>
+<header>
+  <nav aria-label="Dance controls">
+    <a href="index.html">Aquarium</a>
+    <button id="free" aria-pressed="true">Free Dance</button>
+    <button id="follow" aria-pressed="false">Follow the Jellyfish</button>
+    <button id="camera">Start camera</button>
+    <button id="framing" aria-pressed="true">Preview</button>
+    <button id="sound" aria-pressed="false">Sound</button>
+    <button id="fullscreen">Fullscreen</button>
+  </nav>
+  <p id="status" role="status">Start the camera when you’re ready to dance.</p>
+</header>
+</body>
+</html>

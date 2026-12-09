@@ -37,3 +37,13 @@ Rankos atpažinimo modelis pirmą kartą parsisiunčiamas iš interneto. / The h
 Visas kodas parašytas pokalbyje su Claude, autorius pats nerašė nė eilutės. Faile likęs ir ankstesnis, paslėptas bandymas sekti būgnų lazdelę su spalvotomis juostelėmis.
 
 All of the code was written in a conversation with Claude; the author did not write a line himself. The file still contains an earlier, hidden attempt at tracking a drumstick with coloured tape.
+
+## TvDance on the TV
+
+1. Connect the Mac to the TV over HDMI and open `index.html` in Chrome.
+2. Choose **Šokis / Dance**, move the window to the TV, and choose **Fullscreen**.
+3. Place the webcam near the TV with the lens pointing toward the room. If several cameras are connected, select the desired one in Chrome’s camera settings before starting. Leave room in the frame for feet and raised hands.
+4. Choose **Start camera** and allow access. Check the mirrored **Preview**, then hide it when everyone is framed. Dance mode uses one dancer and needs no TV-corner calibration.
+5. Choose **Free Dance** to make trails, ripples, and bubbles, or **Follow the Jellyfish** to copy three poses. Turn on **Sound** for chimes. Choose **Stop camera** when done.
+
+The pose model and runtime download from the internet. Camera frames are processed in the browser. If Chrome blocks camera access from a file, serve the folder with `python3 -m http.server 3000 --bind localhost` and open `http://localhost:3000` in Chrome.

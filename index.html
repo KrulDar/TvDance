@@ -12,9 +12,11 @@ html,body{margin:0;height:100%;background:var(--deep);overflow:hidden;font-famil
 #bg,#fx{position:fixed;inset:0;width:100%;height:100%;display:block}
 #fx{cursor:none;touch-action:none}
 #ui{position:fixed;left:16px;bottom:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;transition:opacity .5s}
+#ui[hidden]{display:none}
 #ui.off{opacity:0;pointer-events:none}
-#ui button{font:inherit;font-size:13px;letter-spacing:.02em;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;backdrop-filter:blur(6px)}
-#ui button:hover{border-color:var(--accent)}
+#ui button,#ui a{font:inherit;font-size:13px;letter-spacing:.02em;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;backdrop-filter:blur(6px)}
+#ui a{text-decoration:none}
+#ui button:hover,#ui a:hover{border-color:var(--accent)}
 #ui button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #ui span{font-size:13px;opacity:.75;padding:0 6px}
 #panel{position:fixed;right:16px;top:16px;width:min(560px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;box-sizing:border-box;background:rgba(3,16,30,.92);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.45}
@@ -35,6 +37,7 @@ html,body{margin:0;height:100%;background:var(--deep);overflow:hidden;font-famil
 <canvas id="bg"></canvas>
 <canvas id="fx"></canvas>
 <div id="ui">
+  <a href="dance.html">Šokis / Dance</a>
   <button id="bFull" type="button">Visas ekranas (F)</button>
   <button id="bSnd" type="button">Garsas: išjungtas (M)</button>
   <button id="bCam" type="button">Kamera (K)</button>
@@ -902,6 +905,7 @@ let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(resize,15
 camLoad();initGL();resize();camStart(true);
 // kad pirmas kadras jau būtų gyvas: pasukam simuliaciją kelias sekundes į priekį
 for(let i=0;i<240;i++){T+=1/60;updSticks(1/60);updPlankton(1/60);updKelp(1/60);updAnems(1/60);updClam(1/60);updJellies(1/60);updPuffer(1/60);updFish(1/60);updBubbles(1/60);}
+if(new URLSearchParams(location.search).has("backdrop")) ui.hidden=true;
 requestAnimationFrame(t=>{last=t;frame(t);});
 })();
 </script>
