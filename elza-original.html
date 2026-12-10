@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elza • Winter Dance</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#07172f;color:#edfaff;font:16px system-ui,sans-serif;overflow:hidden}
+  canvas{display:block;width:100vw;height:100vh}
+  h1{position:fixed;top:4vh;left:0;right:0;text-align:center;margin:0;font:clamp(2rem,5vw,5rem) Georgia,serif;letter-spacing:.1em;text-shadow:0 0 30px #8cddff;pointer-events:none}
+  nav{position:fixed;bottom:1rem;left:1rem;right:1rem;display:flex;gap:.5rem;flex-wrap:wrap;justify-content:center}
+  button{background:#102e4ee8;color:inherit;border:1px solid #8ac8e6;border-radius:30px;padding:.55rem 1rem;font:inherit;cursor:pointer}
+  button[aria-pressed=true]{background:#c0edff;color:#06243b}
+  button:focus-visible{outline:3px solid white;outline-offset:3px}
+  #status{position:fixed;bottom:4rem;left:10%;right:10%;text-align:center;text-shadow:0 2px 9px #020a19}
+  video{position:fixed;top:1rem;right:1rem;width:min(24vw,280px);border:1px solid #bdeeff;border-radius:12px;transform:scaleX(-1)}
+</style>
+</head>
+<body>
+<canvas id="stage" aria-hidden="true"></canvas>
+<h1>Elza</h1>
+<p id="status" role="status">Start the camera to dance with Elza.</p>
+<video id="video" muted playsinline hidden></video>
+<nav aria-label="Dance controls">
+  <button id="camera">Start camera</button>
+  <button id="preview" aria-pressed="false">Preview</button>
+  <button id="sound" aria-pressed="false">Sound</button>
+  <button id="full">Fullscreen</button>
+</nav>
+<script>
+(() => {
+  const get = id => document.getElementById(id);
+  const canvas = get('stage'), ctx = canvas.getContext('2d'), video = get('video');
+  const camera = get('camera'), status = get('status');
+  const clamp = (n,min,max) => Math.max(min, Math.min(max,n));
+  const snow = Array.from({length:115}, (_,i)=>({x:(i*.618)%1,y:(i*.437)%1,r:1+i%4*.56}));
+  const costumes = [
+    {skin:'#bf7658',shade:'#8c4e40',hair:'#35254e',top:'#f0bde8',dark:'#723e91',cape:'#9f8dfa',pants:'#b577c5',skirt:false},
+    {skin:'#efb49a',shade:'#b66e68',hair:'#e9e1ff',top:'#c6f3ff',dark:'#2b76ae',cape:'#86cef2',pants:'#5b9dcc',skirt:true},
+    {skin:'#9b6051',shade:'#65404b',hair:'#261f3f',top:'#96efe0',dark:'#1c787f',cape:'#77dfda',pants:'#3aa3a5',skirt:false}
+  ];
+  let width,height,stream,attempt=0,starting=false,model,loadingModel,lastFrame=-1,lastInference=0,lastPoseTime=-Infinity,pose;
+  let audio,lastTone=0,nextBeat=0,beat=0;
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function tell(message){if(status.textContent!==message)status.textContent=message;}
+  function resize(){
+    const ratio=Math.min(devicePixelRatio,2);
+    width=innerWidth;height=innerHeight;
+    canvas.width=width*ratio;canvas.height=height*ratio;
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+  }
+  function gradient(x,y,x2,y2,colors){
+    const fill=ctx.createLinearGradient(x,y,x2,y2);
+    colors.forEach((color,i)=>fill.addColorStop(i/(colors.length-1),color));
+    return fill;
+  }
+  function shape(points,color){
+    ctx.beginPath();
+    points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+    ctx.closePath();ctx.fillStyle=color;ctx.fill();
+  }
+  function oval(x,y,rx,ry,color,rotation=0){
+    ctx.beginPath();ctx.ellipse(x,y,rx,ry,rotation,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+  }
+  function line(points,color,size){
+    ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+    ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=size;ctx.strokeStyle=color;ctx.stroke();
+  }
+  function scenery(t){
+    const w=width,h=height;
+    ctx.fillStyle=gradient(0,0,0,h,['#071427','#122f53','#6399bd','#c1e5ef']);ctx.fillRect(0,0,w,h);
+    const glow=ctx.createRadialGradient(w*.7,h*.23,2,w*.7,h*.23,w*.38);
+    glow.addColorStop(0,'#85fff879');glow.addColorStop(1,'#31b5b700');
+    ctx.fillStyle=glow;ctx.fillRect(0,0,w,h*.68);
+    for(let i=0;i<3;i++){
+      ctx.beginPath();ctx.moveTo(-20,h*(.24+i*.023));
+      ctx.bezierCurveTo(w*.31,h*(.04+i*.028),w*.63,h*(.47-i*.019),w+20,h*(.14+i*.025));
+      ctx.strokeStyle=['#83ffe342','#6dcef75e','#b6a8ff45'][i];ctx.lineWidth=9+i*7;ctx.stroke();
+    }
+    oval(w*.79,h*.17,h*.045,h*.045,'#e6faff');
+    for(let layer=0;layer<2;layer++){
+      const ridge=[[0,h*.7]];
+      for(let i=0;i<=14;i++)ridge.push([w*i/14,h*(.47+layer*.09+(i%2?.12:0)+Math.sin(i*2.7+layer)*.08)]);
+      ridge.push([w,h*.71]);shape(ridge,layer?'#416d8e':'#2c5076');
+      for(let i=1;i<ridge.length-2;i+=2){
+        const [x,y]=ridge[i], next=ridge[i+1];
+        shape([[x,y],next,[x+w*.04,y+h*.14]],layer?'#7ba9c4':'#7597b7');
+      }
+    }
+    ctx.fillStyle=gradient(0,h*.66,0,h,['#35688f','#679cc0','#b2dbe9']);
+    ctx.fillRect(0,h*.66,w,h*.34);
+    for(let i=0;i<11;i++)line([[w*(i/10),h],[w*.5+(i-5)*w*.012,h*.67]],'#c1eff42b',1);
+    for(let i=0;i<6;i++)line([[0,h*(.68+i*i*.011)],[w,h*(.68+i*i*.011)]],'#e3ffff24',1);
+    for(const [x,y,s] of [[.08,.81,.11],[.92,.77,.09],[.14,.73,.065],[.88,.87,.12]]){
+      const a=x*w,b=y*h,n=s*h;
+      shape([[a-n*.41,b],[a-n*.35,b-n*.65],[a,b-n],[a+n*.31,b-n*.51],[a+n*.45,b]],'#3984b7');
+      shape([[a-n*.35,b-n*.65],[a,b-n],[a+n*.05,b],[a-n*.41,b]],'#99e1ff');
+      line([[a,b-n],[a+n*.05,b]],'#d7f7ff',2);
+    }
+    for(const flake of snow)oval(((flake.x+t*.016)%1)*w,((flake.y+t*(.035+flake.r*.009))%1)*h,flake.r,flake.r,'#e6faffaa');
+  }
+
+  function demo(t, phase){
+    const q=t*3.5+phase, wave=Math.sin(q);
+    return {
+      sway:wave*.11,bob:Math.abs(Math.sin(q))*.045,
+      arms:[[-.55,-.37+Math.sin(q)*.43],[.55,-.37+Math.sin(q+1.9)*.43]],
+      knees:[-.17+wave*.05,.17+wave*.05],feet:[-.23+wave*.12,.23+wave*.12]
+    };
+  }
+  function dancer(x,ground,size,palette,motion,t){
+    ctx.save();ctx.translate(x,ground);ctx.scale(size,size);
+    oval(0,.015,.36,.056,'#12325055');
+    ctx.translate(motion.sway*.27,motion.bob);
+    const c=palette;
+    ctx.beginPath();ctx.moveTo(-.19,-.74);
+    ctx.quadraticCurveTo(-.42+Math.sin(t*3)*.05,-.44,-.36,-.17);
+    ctx.quadraticCurveTo(0,-.21,.39,-.16);
+    ctx.quadraticCurveTo(.37,-.49,.18,-.74);
+    ctx.fillStyle=gradient(0,-.77,.3,-.2,[c.cape,'#b9edfa45']);ctx.fill();
+    for(let i=0;i<2;i++){
+      const side=i?1:-1, foot=motion.feet[i];
+      line([[side*.095,-.45],[motion.knees[i],-.23],[foot,-.035]],c.dark,.092);
+      line([[motion.knees[i],-.23],[foot,-.035]],c.pants,.066);
+      oval(foot+side*.023,-.025,.088,.031,'#dcf4ff');
+    }
+    if(c.skirt){
+      ctx.beginPath();ctx.moveTo(-.1,-.55);ctx.quadraticCurveTo(-.14,-.39,-.34,-.13);
+      ctx.quadraticCurveTo(-.01,-.055,.35,-.13);ctx.quadraticCurveTo(.14,-.39,.1,-.55);
+      ctx.fillStyle=gradient(-.3,-.52,.33,-.12,[c.dark,c.top,c.dark]);ctx.fill();
+      line([[-.32,-.13],[-.12,-.1],[.13,-.1],[.33,-.13]],'#e5ffff',.013);
+      for(let i=0;i<10;i++)oval((i%5-2)*.08,-.32+(i>=5?.13:0),.013,.018,'#e7fbff99');
+    }
+    for(let i=0;i<2;i++){
+      const side=i?1:-1,[hx,hy,ex,ey]=motion.arms[i];
+      const elbow=[ex??(side*.18+hx)*.54,ey??(-.73+hy)*.55+.04];
+      line([[side*.156,-.71],elbow,[hx,hy]],c.dark,.092);
+      line([[side*.156,-.71],elbow,[hx,hy]],c.top,.066);
+      oval(hx,hy,.033,.047,c.skin,side*.3);
+    }
+    shape([[-.175,-.74],[-.12,-.78],[.12,-.78],[.175,-.74],[.1,-.54],[-.1,-.54]],
+      gradient(-.18,-.74,.18,-.53,[c.dark,c.top,c.dark]));
+    line([[-.095,-.54],[.095,-.54]],'#d8f5ff',.023);
+    shape([[0,-.71],[.035,-.67],[0,-.625],[-.035,-.67]],'#edffff');
+    line([[0,-.78],[0,-.87]],c.skin,.074);
+    oval(0,-.897,.127,.155,c.hair);
+    oval(0,-.889,.099,.127,c.skin);
+    oval(-.05,-.9,.045,.081,c.skin,-.25);
+    ctx.beginPath();ctx.moveTo(-.112,-.89);ctx.quadraticCurveTo(-.15,-1.045,.007,-1.048);
+    ctx.quadraticCurveTo(.143,-1.039,.11,-.875);ctx.quadraticCurveTo(.059,-.927,.041,-1);
+    ctx.quadraticCurveTo(-.075,-.914,-.112,-.89);ctx.fillStyle=c.hair;ctx.fill();
+    oval(-.111,-.896,.028,.044,c.hair,-.3);
+    oval(.112,-.901,.031,.049,c.hair,.24);
+    for(const side of [-1,1]){
+      oval(side*.044,-.895,.025,.014,'#fffbff');oval(side*.044,-.895,.01,.014,'#284766');
+      oval(side*.041,-.9,.004,.004,'white');oval(side*.066,-.859,.022,.01,'#bb647f66');
+      oval(side*.106,-.853,.01,.018,'#bdfaff');
+    }
+    line([[-.025,-.835],[0,-.829],[.023,-.836]],c.shade,.009);
+    if(c.skirt){
+      shape([[-.072,-1.018],[-.058,-1.072],[-.028,-1.046],[0,-1.091],[.03,-1.046],[.06,-1.072],[.073,-1.018]],'#c0edff');
+      oval(0,-1.045,.013,.02,'#6fbbff');
+    }
+    ctx.restore();
+  }
+
+  function trackedMotion(landmarks){
+    const at=i=>{
+      const p=landmarks?.[i];
+      return p&&p.visibility>=.45&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1?p:undefined;
+    };
+    const shoulders=[at(11),at(12)];
+    if(shoulders.some(p=>!p))return;
+    const centerX=(shoulders[0].x+shoulders[1].x)/2, centerY=(shoulders[0].y+shoulders[1].y)/2;
+    const aspect=video.videoWidth/video.videoHeight;
+    const unit=Math.max(.085,Math.abs(shoulders[0].x-shoulders[1].x)*aspect);
+    const defaultMotion=demo(0,0);
+    const sides = shoulders[0].x >= shoulders[1].x ? [0,1] : [1,0];
+    const legs = (ids,scale,limit,fallback)=>sides.map((i,j)=>{
+      const joint=at(ids[i]);
+      return joint?clamp((centerX-joint.x)*aspect/unit*scale,-limit,limit):fallback[j];
+    });
+    const ankles = sides.map(i=>at(27+i));
+    return {
+      sway:clamp((.5-centerX)*1.9,-.65,.65),
+      bob:ankles.every(Boolean)?clamp(.16-(Math.max(...ankles.map(p=>p.y))-centerY)/unit*.1,-.07,.07):0,
+      arms:sides.map((i,j)=>{
+        const hand=at(15+i),joint=at(13+i);
+        if(!hand)return defaultMotion.arms[j];
+        const x=p=>clamp((centerX-p.x)*aspect/unit*.34,-.84,.84);
+        const y=p=>clamp(-.71+(p.y-centerY)/unit*.34,-1.3,-.2);
+        return [x(hand),y(hand),joint?x(joint):undefined,joint?y(joint):undefined];
+      }),
+      knees:legs([25,26],.19,.36,defaultMotion.knees),
+      feet:legs([27,28],.21,.42,defaultMotion.feet)
+    };
+  }
+
+  function loadModel(){
+    if(!loadingModel)loadingModel=(async()=>{
+      const url='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+      const {FilesetResolver,PoseLandmarker}=await import(url+'/vision_bundle.mjs');
+      const vision=await FilesetResolver.forVisionTasks(url+'/wasm');
+      return PoseLandmarker.createFromOptions(vision,{
+        baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'},
+        runningMode:'VIDEO',numPoses:1
+      });
+    })().catch(error=>{loadingModel=undefined;throw error;});
+    return loadingModel;
+  }
+  function stop(message='Camera off. Elza is dancing on her own.'){
+    attempt++;starting=false;
+    stream?.getTracks().forEach(track=>track.stop());
+    stream=undefined;video.srcObject=null;video.hidden=true;pose=undefined;
+    camera.textContent='Start camera';
+    tell(message);
+  }
+  async function start(){
+    const id=++attempt;
+    starting=true;camera.textContent='Stop camera';tell('Waiting for camera permission…');
+    try{
+      const incoming=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720}},audio:false});
+      if(id!==attempt){incoming.getTracks().forEach(track=>track.stop());return;}
+      stream=incoming;
+      incoming.getVideoTracks().forEach(track=>track.addEventListener('ended',()=>{
+        if(id===attempt)stop('Camera disconnected. Start the camera to try again.');
+      }));
+      video.srcObject=stream;
+      await video.play();
+      if(id!==attempt)return;
+      video.hidden=get('preview').getAttribute('aria-pressed')!=='true';
+      tell('Loading body tracking…');
+      model=await loadModel();
+      if(id!==attempt)return;
+      starting=false;lastFrame=-1;
+      tell('Step back until the camera can see both shoulders.');
+    }catch(error){
+      if(id!==attempt)return;
+      stop(error.name==='NotAllowedError'?'Camera permission was blocked. Allow it in Chrome and retry.':
+        stream?'Body tracking could not load. Check your internet connection and retry.':'Could not open a camera. Check your Mac camera and retry.');
+    }
+  }
+
+  function playNote(frequency,volume,duration){
+    if(audio?.state!=='running'||get('sound').getAttribute('aria-pressed')!=='true')return;
+    const at=audio.currentTime, oscillator=audio.createOscillator(), gain=audio.createGain();
+    oscillator.type='sine';oscillator.frequency.value=frequency;
+    gain.gain.setValueAtTime(.001,at);
+    gain.gain.exponentialRampToValueAtTime(volume,at+.025);
+    gain.gain.exponentialRampToValueAtTime(.001,at+duration);
+    oscillator.connect(gain).connect(audio.destination);
+    oscillator.start();oscillator.stop(at+duration+.01);
+  }
+  function frame(ms){
+    if(stream&&model&&!starting&&video.readyState>=2&&video.currentTime!==lastFrame&&ms-lastInference>=50){
+      lastFrame=video.currentTime;lastInference=ms;
+      try{
+        const current=trackedMotion(model.detectForVideo(video,ms).landmarks[0]);
+        if(current){
+          if(pose&&ms-lastTone>180&&current.arms.some(([x,y],i)=>Math.hypot(x-pose.arms[i][0],y-pose.arms[i][1])>.10)){
+            playNote(587,.085,.48);lastTone=ms;
+          }
+          pose=current;lastPoseTime=ms;
+          tell('Dance! Elza is following you.');
+        }else{
+          pose=undefined;tell('Step back until the camera can see both shoulders.');
+        }
+      }catch(error){
+        console.warn('Body tracking stopped:',error);
+        stop('Body tracking stopped. Start the camera to try again.');
+      }
+    }
+    if(ms>nextBeat&&get('sound').getAttribute('aria-pressed')==='true'){
+      playNote([293.66,440,523.25,440,261.63,392,493.88,392][beat++%8],.037,.58);
+      nextBeat=ms+480;
+    }
+    const t=reducedMotion?0:ms/1000,tracking=pose&&ms-lastPoseTime<500;
+    const size=Math.min(height*.65,width*.35);
+    scenery(t);
+    dancer(width*.23,height*.84,size*.71,costumes[0],demo(t,.7),t);
+    dancer(width*.77,height*.84,size*.71,costumes[2],demo(t,2.7),t);
+    dancer(width*(.5+(tracking?pose.sway*.13:0)),height*.89,size,costumes[1],tracking?pose:demo(t,0),t);
+    requestAnimationFrame(frame);
+  }
+  camera.onclick=()=>starting||stream?stop():start();
+  get('preview').onclick=()=>{
+    const button=get('preview'), visible=button.getAttribute('aria-pressed')!=='true';
+    button.setAttribute('aria-pressed',visible);video.hidden=!visible||!stream;
+  };
+  get('sound').onclick=async()=>{
+    const button=get('sound'), enable=button.getAttribute('aria-pressed')!=='true';
+    if(enable){
+      try{audio??=new AudioContext();await audio.resume();}
+      catch{tell('Sound is unavailable in this browser.');return;}
+    }
+    button.setAttribute('aria-pressed',enable);
+  };
+  get('full').onclick=async()=>{
+    try{
+      if(document.fullscreenElement)await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    }catch{tell('Fullscreen is unavailable in this browser.');}
+  };
+  addEventListener('resize',resize);
+  addEventListener('pagehide',()=>stop());
+  resize();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,4 +1,45 @@
-# Akvariumas
+# TvDance / Winter Dance
+
+## Mac camera + HDMI TV remake
+
+The new `elza.html` is a **Mac camera/control window**. `tv.html` is the separate **TV stage**, with live full-body pose retargeting and two delayed followers. The original aquarium remains in `index.html`; the previous Elza page is preserved as `elza-original.html`.
+
+### Run locally
+
+With Node.js installed (Node 24 recommended):
+
+```sh
+npm ci
+npm run dev -- --port 5177
+```
+
+Open http://127.0.0.1:5177/elza.html in Chrome. This remake uses modules and a worker, so serve it locally rather than double-clicking the HTML file. Internet is needed to fetch the tracking runtime/model on first camera use. No account or backend is required by the app.
+
+1. Connect the Mac to the TV by HDMI. In macOS Displays, select **extended display**, not screen mirroring. Keep the Mac open with its camera facing the child.
+2. Select **Open TV stage**, drag the new window onto the TV, and select **Fullscreen** there. Keep the camera/control window visible on the Mac.
+3. Start the camera. Step back until the whole body, hands and feet fit. Stand upright and select **Calibrate standing pose**. One dancer at a time; recalibrate when changing dancers or moving the camera.
+4. Dance. Anatomical left/right is the default: the child's left arm moves the character's left arm. Use the optional mirror mode if preferred. Lower smoothing for faster response; raise it for steadier motion.
+5. **Stop camera** releases camera tracks and stops tracking. **Movement demo** tests the stage with synthetic data and is explicitly labeled.
+
+Camera frames are processed locally in a worker. Only pose coordinates and settings are sent between the Mac and TV windows; no camera frames are uploaded or recorded. Selecting a model or background reads the file locally for the current session.
+
+### Artwork status
+
+The uploaded KH3 Elsa GLB now loads automatically with its original textures and a custom skeleton adapter. Anna and Olaf remain engineering preview figures. The default background is professional Frozen palace visual-development art by [James Finch](https://www.jamesfinchart.com/frozen). Anna and Olaf still need detailed rigged assets. Elsa cloth deformation and physical camera accuracy need further visual acceptance. See [asset guide](docs/assets.md), [implementation plan](docs/implementation-plan.md) and [verification status](docs/verification.md).
+
+### Checks
+
+```sh
+npm test
+npm run build
+npm run format:check
+# Keep the dev server above running; browser tests use installed Google Chrome.
+npm run test:e2e
+```
+
+Browser tests use a synthetic camera and synthetic pose replay. They do not establish real-child tracking accuracy, latency, HDMI fullscreen behavior, or production art quality. One webcam cannot perfectly reconstruct occluded limbs, full spins, facial expression, fingers or flowing cloth.
+
+## Original aquarium
 
 Interaktyvus virtualus akvariumas: žuvys, medūzos ir pūsliažuvės reaguoja į ranką, kurią laikai šalia monitoriaus. Jokių daviklių, tik monitorius, telefonas vietoj kameros ir vienas naršyklės puslapis.
 
@@ -55,6 +96,6 @@ Press **V** or choose **Rodyti save / Show me** to show your mirrored live camer
 
 The pose model and runtime download from the internet. Camera frames are processed in the browser. If Chrome blocks camera access from a file, serve the folder with `python3 -m http.server 3000 --bind localhost` and open `http://localhost:3000` in Chrome.
 
-## Elza winter dance
+## Previous Elza prototype
 
-Open `elza.html` in Chrome for a separate snowy stage with Elza and two backup dancers. **Start camera** lets Elza mirror your movements. **Preview** helps you frame your body. The dancers also perform without the camera. Turn on **Sound** for the original melody and movement chimes.
+The previous single-screen prototype is preserved in `elza-original.html`. Use `elza.html` through the local server for the new separate Mac/TV experience.
